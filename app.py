@@ -36,6 +36,7 @@ UPLOAD_FOLDER = os.path.join(app.root_path, "uploads")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
+
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg"}
@@ -56,12 +57,17 @@ STATUSES = [
 
 login_manager = LoginManager()
 login_manager.init_app(app)
+
 login_manager.login_view = "login"
-login_manager.login_message = "Please log in to access the admin dashboard."
+
+login_manager.login_message = (
+    "Please log in to access the admin dashboard."
+)
 
 
 @login_manager.user_loader
 def load_user(user_id):
+
     return db.session.get(Admin, int(user_id))
 
 
@@ -71,6 +77,7 @@ def load_user(user_id):
 
 @app.route("/")
 def home():
+
     return render_template("home.html")
 
 
@@ -80,12 +87,17 @@ def home():
 
 @app.route("/test-db")
 def test_database():
+
     try:
+
         db.session.execute(db.text("SELECT 1"))
+
         return "Database connection successful!"
 
     except Exception as error:
+
         db.session.rollback()
+
         return f"Database connection failed: {error}", 500
 
 
@@ -97,22 +109,36 @@ def test_database():
 def login():
 
     if current_user.is_authenticated:
+
         return redirect(url_for("dashboard"))
 
     if request.method == "POST":
 
-        username = request.form.get("username", "").strip()
-        password = request.form.get("password", "")
+        username = request.form.get(
+            "username", ""
+        ).strip()
 
-        admin = Admin.query.filter_by(username=username).first()
+        password = request.form.get(
+            "password", ""
+        )
+
+        admin = Admin.query.filter_by(
+            username=username
+        ).first()
 
         if admin and check_password_hash(
-            admin.password_hash, password
+            admin.password_hash,
+            password
         ):
+
             login_user(admin)
+
             return redirect(url_for("dashboard"))
 
-        flash("Invalid username or password.", "danger")
+        flash(
+            "Invalid username or password.",
+            "danger"
+        )
 
     return render_template("login.html")
 
@@ -155,12 +181,18 @@ def dashboard():
 @login_required
 def shipments():
 
-    search_query = request.args.get("q", "").strip()
-    selected_status = request.args.get("status", "").strip()
+    search_query = request.args.get(
+        "q", ""
+    ).strip()
+
+    selected_status = request.args.get(
+        "status", ""
+    ).strip()
 
     query = Shipment.query
 
     if search_query:
+
         search_pattern = f"%{search_query}%"
 
         query = query.filter(
@@ -174,8 +206,13 @@ def shipments():
         )
 
     if selected_status in STATUSES:
-        query = query.filter_by(current_status=selected_status)
+
+        query = query.filter_by(
+            current_status=selected_status
+        )
+
     else:
+
         selected_status = ""
 
     all_shipments = query.order_by(
@@ -195,7 +232,10 @@ def shipments():
 # REGISTER NEW SHIPMENT
 # --------------------------------------------------
 
-@app.route("/shipments/register", methods=["GET", "POST"])
+@app.route(
+    "/shipments/register",
+    methods=["GET", "POST"]
+)
 @login_required
 def register_shipment():
 
@@ -231,16 +271,27 @@ def register_shipment():
             origin_address,
             destination_address
         ]):
-            flash("Please complete all required fields.", "danger")
-            return render_template("register_shipment.html")
 
-        tracking_id = "TF-" + secrets.token_hex(4).upper()
+            flash(
+                "Please complete all required fields.",
+                "danger"
+            )
+
+            return render_template(
+                "register_shipment.html"
+            )
+
+        tracking_id = (
+            "TF-" + secrets.token_hex(4).upper()
+        )
 
         while Shipment.query.filter_by(
             tracking_id=tracking_id
         ).first():
 
-            tracking_id = "TF-" + secrets.token_hex(4).upper()
+            tracking_id = (
+                "TF-" + secrets.token_hex(4).upper()
+            )
 
         shipment = Shipment(
             tracking_id=tracking_id,
@@ -254,6 +305,7 @@ def register_shipment():
         )
 
         db.session.add(shipment)
+
         db.session.flush()
 
         history = ShipmentHistory(
@@ -264,6 +316,7 @@ def register_shipment():
         )
 
         db.session.add(history)
+
         db.session.commit()
 
         flash(
@@ -273,7 +326,9 @@ def register_shipment():
 
         return redirect(url_for("shipments"))
 
-    return render_template("register_shipment.html")
+    return render_template(
+        "register_shipment.html"
+    )
 
 
 # --------------------------------------------------
@@ -287,7 +342,10 @@ def register_shipment():
 @login_required
 def update_shipment(shipment_id):
 
-    shipment = db.get_or_404(Shipment, shipment_id)
+    shipment = db.get_or_404(
+        Shipment,
+        shipment_id
+    )
 
     if request.method == "POST":
 
@@ -303,11 +361,17 @@ def update_shipment(shipment_id):
 
         if new_status not in STATUSES:
 
-            flash("Please select a valid shipment status.", "danger")
+            flash(
+                "Please select a valid shipment status.",
+                "danger"
+            )
 
         elif not location:
 
-            flash("Please enter the current shipment location.", "danger")
+            flash(
+                "Please enter the current shipment location.",
+                "danger"
+            )
 
         else:
 
@@ -321,11 +385,17 @@ def update_shipment(shipment_id):
             )
 
             db.session.add(history)
+
             db.session.commit()
 
-            flash("Shipment status updated successfully!", "success")
+            flash(
+                "Shipment status updated successfully!",
+                "success"
+            )
 
-            return redirect(url_for("shipments"))
+            return redirect(
+                url_for("shipments")
+            )
 
     return render_template(
         "update_shipment.html",
@@ -345,7 +415,10 @@ def update_shipment(shipment_id):
 @login_required
 def record_delivery(shipment_id):
 
-    shipment = db.get_or_404(Shipment, shipment_id)
+    shipment = db.get_or_404(
+        Shipment,
+        shipment_id
+    )
 
     if request.method == "POST":
 
@@ -353,7 +426,9 @@ def record_delivery(shipment_id):
             "remarks", ""
         ).strip()
 
-        proof_image = request.files.get("proof_image")
+        proof_image = request.files.get(
+            "proof_image"
+        )
 
         if not proof_image or not proof_image.filename:
 
@@ -367,18 +442,25 @@ def record_delivery(shipment_id):
                 shipment=shipment
             )
 
-        original_name = secure_filename(proof_image.filename)
+        original_name = secure_filename(
+            proof_image.filename
+        )
 
         if "." not in original_name:
 
-            flash("Invalid image filename.", "danger")
+            flash(
+                "Invalid image filename.",
+                "danger"
+            )
 
             return render_template(
                 "delivery_record.html",
                 shipment=shipment
             )
 
-        extension = original_name.rsplit(".", 1)[-1].lower()
+        extension = original_name.rsplit(
+            ".", 1
+        )[-1].lower()
 
         if extension not in ALLOWED_EXTENSIONS:
 
@@ -392,7 +474,9 @@ def record_delivery(shipment_id):
                 shipment=shipment
             )
 
-        filename = f"{uuid.uuid4().hex}.{extension}"
+        filename = (
+            f"{uuid.uuid4().hex}.{extension}"
+        )
 
         filepath = os.path.join(
             app.config["UPLOAD_FOLDER"],
@@ -426,10 +510,14 @@ def record_delivery(shipment_id):
                 shipment_id=shipment.shipment_id,
                 status="Delivered",
                 current_location=shipment.destination_address,
-                description=remarks or "Shipment delivered successfully."
+                description=(
+                    remarks
+                    or "Shipment delivered successfully."
+                )
             )
 
             db.session.add(history)
+
             db.session.commit()
 
             flash(
@@ -437,7 +525,9 @@ def record_delivery(shipment_id):
                 "success"
             )
 
-            return redirect(url_for("shipments"))
+            return redirect(
+                url_for("shipments")
+            )
 
         except Exception:
 
@@ -484,7 +574,11 @@ def track_shipment():
 
     if not tracking_id:
 
-        flash("Please enter a tracking ID.", "warning")
+        flash(
+            "Please enter a tracking ID.",
+            "warning"
+        )
+
         return redirect(url_for("home"))
 
     shipment = Shipment.query.filter_by(
@@ -522,7 +616,10 @@ def track_shipment():
 def logout():
 
     logout_user()
-    return redirect(url_for("login"))
+
+    return redirect(
+        url_for("login")
+    )
 
 
 # --------------------------------------------------
@@ -530,6 +627,7 @@ def logout():
 # --------------------------------------------------
 
 with app.app_context():
+
     db.create_all()
 
 
@@ -538,4 +636,9 @@ with app.app_context():
 # --------------------------------------------------
 
 if __name__ == "__main__":
-    app.run(debug=True)
+
+    app.run(
+        host="127.0.0.1",
+        port=5000,
+        debug=app.config["DEBUG"]
+    )
